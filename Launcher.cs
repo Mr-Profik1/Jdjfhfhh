@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -28,31 +29,37 @@ class Launcher : Form
     Launcher()
     {
         Text = "CRMP Launcher";
-        ClientSize = new Size(440, 380);
+        ClientSize = new Size(800, 450);
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        BackColor = Color.FromArgb(24, 26, 32);
+        BackColor = Panel_;
         ForeColor = Color.White;
         Font = new Font("Segoe UI", 10);
+        DoubleBuffered = true;
 
-        AddLabel("Ник (Имя_Фамилия):", 20, 15);
-        nick.SetBounds(20, 38, 400, 26);
+        AddLabel("СЕРВЕРЫ", 440, 24);
+        list.SetBounds(440, 48, 336, 156);
+        list.DrawMode = DrawMode.OwnerDrawFixed;
+        list.ItemHeight = 52;
+        list.BorderStyle = BorderStyle.None;
+        list.BackColor = Panel_;
+        list.DrawItem += DrawServer;
 
-        AddLabel("Серверы:", 20, 72);
-        list.SetBounds(20, 95, 400, 130);
-
-        Button add = MakeButton("Добавить сервер", 20, 232, 195);
+        Button add = MakeButton("+ Добавить", 440, 212, 164);
         add.Click += delegate { AddServer(); };
-        Button remove = MakeButton("Удалить", 225, 232, 195);
+        Button remove = MakeButton("Удалить", 612, 212, 164);
         remove.Click += delegate
         {
             if (list.SelectedIndex >= 0) { list.Items.RemoveAt(list.SelectedIndex); Save(); }
         };
 
-        AddLabel("Клиент игры (samp.exe):", 20, 275);
-        client.SetBounds(20, 298, 300, 26);
-        Button browse = MakeButton("Выбрать", 330, 296, 90);
+        AddLabel("НИК (Имя_Фамилия)", 440, 258);
+        Style(nick, 440, 282, 336);
+
+        AddLabel("КЛИЕНТ ИГРЫ (samp.exe)", 440, 318);
+        Style(client, 440, 342, 240);
+        Button browse = MakeButton("Выбрать", 688, 338, 88);
         browse.Click += delegate
         {
             OpenFileDialog d = new OpenFileDialog();
@@ -60,15 +67,76 @@ class Launcher : Form
             if (d.ShowDialog() == DialogResult.OK) { client.Text = d.FileName; Save(); }
         };
 
-        Button join = MakeButton("ЗАЙТИ НА СЕРВЕР", 20, 332, 400);
-        join.BackColor = Color.FromArgb(40, 120, 220);
+        Button join = MakeButton("ИГРАТЬ", 440, 386, 336);
+        join.Height = 48;
+        join.BackColor = Accent;
+        join.Font = new Font("Segoe UI", 14, FontStyle.Bold);
         join.Click += delegate { Join(); };
 
-        Controls.Add(nick);
         Controls.Add(list);
-        Controls.Add(client);
         FormClosing += delegate { Save(); };
         Load_();
+    }
+
+    static readonly Color Panel_ = Color.FromArgb(18, 18, 24);
+    static readonly Color Card = Color.FromArgb(34, 34, 44);
+    static readonly Color Accent = Color.FromArgb(220, 40, 55);
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        Graphics g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        Rectangle art = new Rectangle(0, 0, 416, 450);
+        using (LinearGradientBrush sky = new LinearGradientBrush(art, Color.FromArgb(20, 14, 48), Color.FromArgb(150, 36, 66), 90f))
+            g.FillRectangle(sky, art);
+        using (SolidBrush moon = new SolidBrush(Color.FromArgb(255, 232, 190)))
+            g.FillEllipse(moon, 300, 40, 64, 64);
+
+        Random r = new Random(7);
+        using (SolidBrush house = new SolidBrush(Color.FromArgb(14, 12, 24)))
+        using (SolidBrush window = new SolidBrush(Color.FromArgb(255, 200, 90)))
+        {
+            for (int x = 0; x < 416; x += 52)
+            {
+                int h = r.Next(90, 220), top = 450 - h;
+                g.FillRectangle(house, x, top, Math.Min(48, 416 - x), h);
+                for (int wy = top + 12; wy < 432; wy += 20)
+                    for (int wx = x + 8; wx < x + 40; wx += 14)
+                        if (r.Next(4) == 0) g.FillRectangle(window, wx, wy, 6, 8);
+            }
+        }
+
+        using (Font big = new Font("Segoe UI", 40, FontStyle.Bold))
+        using (Font small = new Font("Segoe UI", 11))
+        using (SolidBrush red = new SolidBrush(Accent))
+        {
+            g.DrawString("CRMP", big, Brushes.White, 24, 30);
+            g.FillRectangle(red, 32, 112, 90, 5);
+            g.DrawString("ролевой лаунчер для своих", small, Brushes.White, 28, 126);
+        }
+    }
+
+    void DrawServer(object sender, DrawItemEventArgs e)
+    {
+        if (e.Index < 0) return;
+        Server s = (Server)list.Items[e.Index];
+        bool on = (e.State & DrawItemState.Selected) != 0;
+        Rectangle card = new Rectangle(e.Bounds.X, e.Bounds.Y + 2, e.Bounds.Width, e.Bounds.Height - 4);
+        using (SolidBrush back = new SolidBrush(Panel_)) e.Graphics.FillRectangle(back, e.Bounds);
+        using (SolidBrush fill = new SolidBrush(Card)) e.Graphics.FillRectangle(fill, card);
+        if (on) using (SolidBrush red = new SolidBrush(Accent)) e.Graphics.FillRectangle(red, card.X, card.Y, 5, card.Height);
+        using (Font bold = new Font("Segoe UI", 11, FontStyle.Bold))
+            e.Graphics.DrawString(s.Name, bold, Brushes.White, card.X + 16, card.Y + 4);
+        e.Graphics.DrawString(s.Address, Font, Brushes.Gray, card.X + 16, card.Y + 25);
+    }
+
+    void Style(TextBox t, int x, int y, int w)
+    {
+        t.BorderStyle = BorderStyle.FixedSingle;
+        t.BackColor = Card;
+        t.ForeColor = Color.White;
+        t.SetBounds(x, y, w, 26);
+        Controls.Add(t);
     }
 
     void AddLabel(string text, int x, int y)
@@ -76,6 +144,7 @@ class Launcher : Form
         Label l = new Label();
         l.Text = text;
         l.AutoSize = true;
+        l.ForeColor = Color.Silver;
         l.Location = new Point(x, y);
         Controls.Add(l);
     }
@@ -85,7 +154,9 @@ class Launcher : Form
         Button b = new Button();
         b.Text = text;
         b.FlatStyle = FlatStyle.Flat;
-        b.BackColor = Color.FromArgb(48, 52, 64);
+        b.FlatAppearance.BorderSize = 0;
+        b.BackColor = Card;
+        b.Cursor = Cursors.Hand;
         b.SetBounds(x, y, w, 32);
         Controls.Add(b);
         return b;
