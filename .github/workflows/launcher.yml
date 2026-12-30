@@ -1,0 +1,17 @@
+name: Build launcher
+on:
+  push:
+    branches: [crmp-launcher]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build exe
+        shell: cmd
+        run: C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /codepage:65001 /target:winexe /out:CrmpLauncher.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll Launcher.cs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CrmpLauncher
+          path: CrmpLauncher.exe
